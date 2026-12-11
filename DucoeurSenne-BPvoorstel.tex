@@ -1,0 +1,89 @@
+% !TeX program = xelatex
+% !TeX encoding = UTF-8
+
+\documentclass[onecolumn]{hogent-article}
+\addbibresource{voorstel.bib}
+\graphicspath{{graphics/}}
+
+\newcommand{\BPCopromotor}{Gertjan Bosteels}
+\newcommand{\BPRepo}{https://github.com/SenneDucoeur/Bachelorproef-SenneDucoeur-pqc-iot}
+
+\studyprogramme{Professionele bachelor toegepaste informatica}
+\course{Bachelorproef}
+\assignmenttype{Onderzoeksvoorstel}
+\academicyear{2026--2027}
+\title{Postkwantumcryptografie voor IoT-sensornodes}
+\author{Senne Ducoeur}
+\email{senne.ducoeur@student.hogent.be}
+
+\supervisor[Promotor]{%
+  \BPCopromotor\par\noindent
+  GitHub-repo bachelorproef: \expandafter\url\expandafter{\BPRepo}%
+}
+
+\keywords{
+  postkwantumcryptografie, IoT, sensornodes, Cortex-M4, STM32, wolfSSL, lwIP
+}
+
+
+\definecolor{probleem}{HTML}{953808}
+\definecolor{hoofdvraag}{HTML}{164B88}
+\definecolor{probleemvragen}{HTML}{006458}
+\definecolor{oplossingsvragen}{HTML}{693A86}
+\colorlet{links}{hoofdvraag}
+
+
+\newcommand{\Onderzoeksvraag}{Welke strategie voor sleuteluitwisseling en authenticatie biedt de beste balans tussen prestaties en kwantumbestendigheid bij een verbinding tussen een Cortex-M4-sensornode en een edgegateway?}
+
+\newcommand{\vraag}[3]{%
+  \par\noindent
+  \textcolor{#1}{\textbf{#2}\enspace\ignorespaces#3\unskip}\par
+}
+
+\setcounter{tocdepth}{2}
+\defbibheading{referenties}[Referentielijst]{%
+  \section*{#1}%
+  \phantomsection
+  \addcontentsline{toc}{section}{#1}%
+}
+\setlength{\emergencystretch}{2em}
+
+\hypersetup{
+  pdftitle={Postkwantumcryptografie voor IoT-sensornodes},
+  pdfauthor={Senne Ducoeur}
+}
+
+\begin{document}
+
+\begin{abstract}
+De opkomst van krachtige kwantumcomputers maakt klassieke algoritmes
+zoals ECC en RSA kwetsbaar, maar de overstap naar de nieuwe
+NIST-standaardalgoritmes (zoals ML-KEM en ML-DSA) vormt een uitdaging voor
+resourcebeperkte sensornodes in IoT-omgevingen.
+De grotere sleutels en handtekeningen zorgen namelijk voor extra netwerkverkeer.
+Hoeveel werkgeheugen en rekentijd de volledige verbindingsopbouw vraagt,
+wordt op de sensornode in het onderzoek gemeten. Om deze afweging in de
+praktijk meetbaar te maken, wordt het probleem onderzocht aan de hand
+van een temperatuursensor die alarmen naar een lokale gateway stuurt.
+\Onderzoeksvraag{}
+Eerst worden de cryptografische eigenschappen,
+de hardware- en netwerkbeperkingen en het hybride migratieadvies
+geanalyseerd, gevolgd door een nulmeting en vaste geheugen- en tijdslimieten
+op een STM32 NUCLEO-F439ZI-bord.
+Vervolgens worden het klassieke, hybride en zuiver
+postkwantumprofiel geïmplementeerd met wolfSSL en lwIP en getest
+onder twee netwerkcondities op RAM-gebruik, rekentijd, netwerkverkeer
+en alarmtijd.
+De meetresultaten vormen een beslismatrix die laat zien welke strategieen
+voldoen aan beveiligings en prestatiecriteria.
+\end{abstract}
+
+\tableofcontents
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.35em plus 0.1em minus 0.05em}
+\input{voorstel-inhoud}
+
+\printbibliography[heading=referenties,title={Referentielijst}]
+
+\end{document}

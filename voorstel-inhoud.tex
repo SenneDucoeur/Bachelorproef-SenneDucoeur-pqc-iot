@@ -1,0 +1,109 @@
+\section{Inleiding}
+\label{sec:inleiding}
+
+Als de netwerkverbinding in een koelcel wegvalt, kan de sensor de temperatuur blijven meten. Overschrijdt de temperatuur de ingestelde grens,
+dan bewaart de sensor het alarm lokaal. Wanneer het netwerk terug beschikbaar is,
+maakt de sensor opnieuw verbinding met de gateway via een TLS handshake. Tijdens de handshake controleren de gateway en de sensor elkaars identiteit.
+Daarna verstuurd de sensor het alarm en bevestigt de gateway dat het alarm ontvangen is. Als deze handshake langer duurt door grotere sleutels en handtekeningen,
+is er vertraging bij het versturen en bevestigen van het alarm.
+
+
+\vraag{probleem}{Concrete probleemstelling.}{
+In de gekozen casus bewaakt één bedrade Cortex-M4 sensor de
+temperatuur van een koelcel en stuurt hij alarmen naar een lokale
+Linux computer (gateway) bij overschrijding van de temperatuurgrens.
+De netwerkbeheerder moet bepalen welke strategie voor
+sleuteluitwisseling en authenticatie voldoende bescherming biedt
+tegen toekomstige kwantumaanvallen en tegelijk haalbaar is op de
+bestaande hardware. Voor deze opstelling ontbreken metingen die tonen
+hoeveel werkgeheugen, rekentijd en netwerkverkeer elke strategie gebruikt
+en of de gateway het gebufferde alarm na de start van de herverbinding
+binnen de vastgelegde termijn kan bevestigen.
+}
+
+\vraag{hoofdvraag}{Hoofdonderzoeksvraag.}{\Onderzoeksvraag}
+
+Het onderzoek vergelijkt een klassieke, hybride en een volledig postkwantumstrategie voor de opbouw van een beveiligde verbinding op een temperatuursensor die gesimuleerde temperatuurwaarden ontvangt.
+De vergelijking houd rekening met twee mogelijke eisen. Bij de eerste
+moet het verkeer dat vandaag wordt opgenomen op lange termijn vertrouwelijk blijven. Bij de tweede moeten de sensor en gateway elkaars identiteit kunnen bevestigen, ook als de aanvaller in de toekomst over een voldoende krachtige kwantumcomputer beschikt.
+
+De meetresultaten worden verwerkt in een beslismatrix die laat zien welke strategieën in elke situatie voldoende beveiligen en of ze voldoen aan de
+criteria voor geheugen, rekentijd en alarmtijd.
+\subsection{Deelvragen en doelstellingen}
+\noindent\textcolor{probleemvragen}{\textbf{Deelvragen over het probleem}}\par
+\vraag{probleemvragen}{P1.}{Hoe verschillen ML-KEM en ML-DSA van de klassieke algoritmen in de bescherming die ze bieden, de grootte van hun sleutels en handtekeningen en het rekenwerk dat ze vragen?}
+\vraag{probleemvragen}{P2.}{Welke beperkingen in hardware en netwerk spelen een rol wanneer een Cortex-M4-sensornode verbinding maakt met een krachtigere edgegateway?}
+\vraag{probleemvragen}{P3.}{Waarom raden cybersecurityinstanties een hybride aanpak aan tijdens de overstap naar postkwantumcryptografie, en hoeveel extra rekenwerk en netwerkverkeer verwacht je daarbij op basis van de literatuur?}
+
+
+\smallskip\noindent\textcolor{oplossingsvragen}{\textbf{Deelvragen over de oplossing}}\par
+\vraag{oplossingsvragen}{O1.}{Hoe kun je de software op de sensornode en de gateway instellen om elk van de drie strategieën voor sleuteluitwisseling en authenticatie te testen?}
+\vraag{oplossingsvragen}{O2.}{Hoeveel werkgeheugen, rekentijd en netwerkverkeer vraagt elk van de drie strategieën tijdens het opbouwen van de verbinding?}
+\vraag{oplossingsvragen}{O3.}{Welke van de drie strategieën is volgens de meetresultaten het meest geschikt voor een IoT-netwerk met apparaten die weinig geheugen en rekenkracht hebben?}
+
+
+
+\section{Literatuurstudie}
+\label{sec:literatuurstudie}
+
+\subsection{Sleuteluitwisseling en authenticatie (P1)}
+De sensor en gateway gebruiken TLS 1.3 om een verbinding op te zetten. TLS is een protocol dat het netwerkverkeer versleuteld en er voor zorgt dat de toestellen elkaars identiteit kunnen controleren \parencite{tls}. In de proef wordt TLS 1.3 gebruikt via wolfSSL. Zowel klassieke als postkwantumalgoritmen zijn in wolfSSL beschikbaar \parencite{wolf}. 
+
+Tijdens de handshake moeten de sensor en gateway twee taken uitvoeren. Ze spreken een geheime waarde af waaruit ze de sleutels voor de verbinding kunnen afleiden, en ze controleren via een certificaat en een digitale handtekening elkaars identiteit \parencite{tls}. voor het klassieke algoritme gebeurt de sleuteluitwisseling met X25519 en de authenticatie met ECDSA P-256. een kwantumcomputer die krachtig genoeg is zou de wiskundige problemen van deze algoritmen kunnen oplossen \parencite{liu}. Dit zorgt voor twee problemen. Het verkeer dat wordt onderschept kan later worden ontsleuteld en dus leesbaar gemaakt worden en daarnaast kan een aanvaller zich voordoen als een vertrouwd apparaat en in de toekomst een verbinding opzetten met de sensor of gateway \parencite{liu,tls}.
+
+NIST heeft voor beide taken een nieuwe standaard bekendgemaakt. ML-KEM is het algoritme om een gedeeld geheim af te spreken. Bij X25519 versturen de apparaten elk 32 bytes aan sleutelmateriaal. Bij ML-KEM-768 verstuurt de sensor een publieke sleutel van 1184 bytes en antwoordt de gateway met een ciphertext van 1088 bytes \parencite{nist203,hybrid}. Voor digitale handtekeningen heeft NIST ML-DSA vastgelegd. De publieke sleutel van ML-DSA-44 is 1312 bytes en een handtekening neemt 2420 bytes in \parencite{nist204}. Bij wederzijdse authenticatie sturen beide apparaten een handtekening en hun certificaat. 
+
+\textcite{fabrizio} vergeleken een ander klassiek algoritme, ECDSA P-256, met ML-DSA-44. Hun metingen op een serverprocessor toonden dat het maken van de handtekening met ML-DSA-44 langer duurde, terwijl de controle ervan juist sneller ging. De sensor in deze casus moet beide acties uitvoeren. De verwachte rekentijd hangt dus af van de rol van het apparaat en de gebruikte hardware. In dit geval is dat met wederzijdse authenticatie.
+
+\subsection{Geheugen en netwerk van de sensornode (P2)}
+Het gekozen bord is de NUCLEO F439ZI, die beschikt over 256~KiB werkgeheugen en gebruikt de cortex M4 sensor \parencite{board}. De TLS berekeningen en de alarmtoepassing zullen beide dit geheugen gebruiken. De krachtige gateway kan de eigen berekeningen snel uitvoeren, maar de sensor die zelf zijn handtekening moet maken en het gateway certificaat moet controleren, heeft minder geheugen beschikbaar. De sensor moet daarnaast ruimte vrijhouden voor het gebufferde alarm. Bij sommige algoritmen kan de sensor geheugen sparen door tussenresultaten opnieuw te berekenen, dit kost wel extra rekentijd \parencite{fournaris}.
+
+Ook de netwerkverbinding bepaald hoe snel een alarm bevestigd kan worden. \textcite{gonzalez} vergeleken handshakes op een Cortex-M4 met verschillende netwerkcondities. Voor een tragere verbinding woog vooral de hoeveelheid gegevens die verstuurd werd door. 
+
+\subsection{Een hybride tussenstap en de verwachte meerkost (P3)}
+de European Union Agency for Cybersecurity heeft als advies dat organisaties best een hybride aanpak gebruiken bij de overstap naar postkwantumcryptografie \parencite{enisa}. Ze duiden er op dat deze aanpak beschermd tegen toekomstige kwantumaanvallen, maar ook niet meteen de overstap maakt naar volledig postkwantumalgoritmen indien er zwaktes gevonden worden bij de nieuwe algoritmen. De hybride aanpak combineert klassieke en postkwantumalgoritmen. Voor authenticatie wordt er een klassiek algoritme gebruikt en voor sleuteluitwisseling een postkwantumalgoritme. Zo lang een van de twee algoritmen veilig blijft is de verbinding beschermd \parencite{hybrid}.
+
+De hybride sleuteluitwisseling X25519MLKEM768 verstuurt in totaal 2.272 bytes meer dan X25519 \parencite{hybrid}. In de benchmark van \textcite[tab.~2]{fabrizio} kostte de hybride bewerking op een AMD-serverprocessor ongeveer 13 procent meer tijd per bewerking. Deze meting is niet direct toepasbaar op de Cortex-M4 sensor, maar toont wel aan dat hybride algoritmen meer rekentijd vragen. 
+
+De proef vergelijkt drie manieren om een beveiligde verbinding op te bouwen. Het klassieke profiel gebruikt X25519 en ECDSA P-256. Het hybride profiel voegt ML-KEM-768 toe aan de sleuteluitwisseling en behoudt ECDSA P-256. Het volledig postkwantumprofiel gebruikt ML-KEM-768 en ML-DSA-44. WolfSSL ondersteunt deze algoritmen \parencite{wolf}. De metingen tonen welke profielen binnen het geheugenbudget passen en het alarm op tijd kunnen bevestigen.
+
+\section{Methodologie}
+\label{sec:methodologie}
+
+\subsection{Literatuur vergelijken en eisen vastleggen (week 1--2, P1--P3)}
+Voor P1 wordt sleuteluitwisseling en authenticatie apart vergeleken. Per algoritme worden de beveiligingsfunctie, de grootte van de verstuurde gegevens en de bewerkingen die de sensor uitvoert genoteerd \parencite{nist203,nist204,tls,hybrid}. Voor P2 wordt per meting uit eerdere onderzoeken bijgehouden welk bord, welke software, welke netwerkconditie en welke vorm van authenticatie er is gebruikt \parencite{gonzalez}. Voor P3 wordt het migratieadvies van enisa gekoppeld aan de extra bytes en aan gepubliceerde snelheidsmetingen \parencite{enisa,hybrid,fabrizio}. 
+
+De NUCLEO-F439ZI ontvangt elke seconde een gesimuleerde temperatuurmeting en bewaart alarmen in een ringbuffer. Eerst wordt gemeten hoeveel geheugen de toepassing en de netwerkstack samen gebruiken. Het meetplan legt vooraf al een voorwaarde vast. Bij de geheugenpiek moet minstens 32 KiB bruikbaar RAM vrij blijven voor andere taken tijdens de handshake.
+
+\subsection{De drie profielen instellen (week 3--4, O1)}
+De sensor gebruikt lwIP en wolfSSL en maakt via ethernet verbinding met een lokale Linux gateway computer. Beide toestellen gebruiken dezelfde versie van wolfSSL \parencite{wolf}. De klassieke configuratie gebruikt X25519 en ECDSA P-256. De hybride configuratie gebruikt X25519MLKEM768 en ECDSA P-256. De volledig postkwantumconfiguratie gebruikt ML-KEM-768 en ML-DSA-44. Alle andere instellingen blijven gelijk bij de drie strategieën.
+
+
+\subsection{Alarmen versturen en meten (week 5--6, O2)}
+
+Elke poging begint met een gebufferd alarm en een nieuwe verbinding (met volledige handshake). Elk profiel dat werkt wordt getest op twee netwerkcondities. De eerste is een Ethernetverbinding met een MTU van 1500 bytes. De tweede is een Ethernetverbinding met dezelfde MTU, maar met een limiet van 1 Mbit/s en 20 ms vertraging in beide richtingen. voor elk meetblok wordt de verbindingssnelheid en de tijd voor een bericht gecontroleerd. De vergelijking laat zien welk effect de lagere snelheid en de extra vertraging samen hebben.  
+
+Per profiel en conditie wordt er vijf keer twintig pogingen uitgevoerd. Bij drie uitvoerbare profielen levert dit 600 pogingen op. Per poging worden het profiel, de netwerkconditie, het blok en het alarmnummer opgeslagen, samen met de volgende meetwaarden.
+
+\begin{itemize}
+\item \textbf{Alarmtijd en handshaketijd.} De sensor wordt getimed vlak voor het openen van de TCP-verbinding en stopt wanneer hij de bevestiging met het juiste alarmnummer heeft ontvangen. De wachttijd tijdens de voorafgaande netwerkuitval is dus niet van belang voor deze meting. met diezelfde timer wordt de tijd voor de handshake gemeten. 
+\item \textbf{Rekenwerk en geheugen.} De cyclusteller registreert op de sensor hoeveel clockcycles de cryptografische bewerkingen nodig hebbben, ook de heap en stack worden gemeten om de geheugenpiek te bepalen.
+\item \textbf{Verkeer en uitval.} via de gateway wordt het verkeer in beide richtingen gecontroleerd. De TLS-logs koppelen de handshake aan de bijbehorende records. Binnen die grenzen worden de unieke TCP-databytes en datasegmenten geteld. Na vijf seconden eindigt een onbevestigde poging als mislukking.
+\end{itemize}
+
+\subsection{De meetresultaten omzetten in een advies (week 7--8, O3)}
+
+per profiel en conditie worden de geheugenpiek, clockcycles, het verkeersvolume en de verschillen, de mediaan van de geslaagde alarmtijden beschrijft een typische herverbinding. Voor de beoordeling van de alarmtermijn tellen alle pogingen mee. De bevestigde alarmen worden op tijd gesorteerd en de onbevestigde alarmen komen achteraan. De 95ste waarneming geeft het 95ste percentiel. Daarnaast wordt geteld hoeveel alarmen binnen vijf seconden een bevestiging kregen.
+
+De beslismatrix geeft eerst aan welke profielen de nodige beveiliging bieden tegen een toekomstige kwantumaanvaller. Alleen profielen die in beide netwerkcondities aan alle eisen voldoen, komen in aanmerking voor het advies. Zijn er meerdere kandidaten, dan krijgt het profiel met de laagste alarmtijd op het trage netwerk bij het 95e percentiel de voorkeur. Bij gelijke tijd binnen de toegelaten marge geeft de grootste bruikbare geheugenreserve de doorslag.
+
+\section{Verwachte resultaten}
+\label{sec:resultaten}
+Bij de hybride sleuteluitwisseling versturen de sensor en gateway samen 2272 bytes meer dan bij de klassieke sleuteluitwisseling \parencite{hybrid}. naar verwachting veroorzaakt het volledig postkwantumprofiel het meeste netwerk verkeer door de grote certificaten en handtekeningen \parencite{nist204,tls}. op het trage netwerk zal dit vermoedelijk meer doorwegen voor de alarmtijd. 
+
+De beheerder krijgt een beslismatrix die de drie profielen vergelijkt op beveilig, bruikbare geheugenreserve en netwerk verkeer. de matrix toont hoeveel alarmen binnen vijf seconden bevestigd werden en toont de mediaan en het 95ste percentiel van de alarmtijd 
+
+
+\section{Verwachte conclusie}
+\label{sec:conclusie}
+Als de beheerder wil voorkomen dat het netwerkverkeer vandaag wordt onderschept en in de toekomst ontsleuteld, dan kan een hybride sleuteluitwisseling een geschikte tussenstap zijn. De metingen moeten uitwijzen of de resourcebeperkte toestellen dit aankunnen, en of de alarmtijd binnen de verwachte tijdsmarge blijft. 
